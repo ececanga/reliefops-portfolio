@@ -1,0 +1,21 @@
+spring:
+  application:
+    name: reliefops
+
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/reliefops}
+    username: ${SPRING_DATASOURCE_USERNAME:reliefops}
+    password: ${SPRING_DATASOURCE_PASSWORD:reliefops}
+
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+
+springdoc:
+  paths-to-match: /api/**
+  default-produces-media-type: application/json
+  override-with-generic-response: false
+  swagger-ui:
+    operations-sorter: method
+    tags-sorter: alpha

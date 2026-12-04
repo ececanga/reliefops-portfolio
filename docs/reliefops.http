@@ -1,0 +1,66 @@
+# Open with an HTTP client such as IntelliJ IDEA HTTP Client or VS Code REST Client.
+# Run requests individually from top to bottom. POST/PATCH change the connected database.
+# After each POST, copy the returned id into the matching variable below.
+# Each creation request creates a new record when run again.
+@baseUrl = http://localhost:8080
+@incidentId = REPLACE_WITH_CREATED_INCIDENT_ID
+@requestId = REPLACE_WITH_CREATED_REQUEST_ID
+
+### 1. Create a fictional incident (copy response id into incidentId above)
+POST {{baseUrl}}/api/incidents
+Content-Type: application/json
+
+{
+  "title": "[DEMO] Bafra flood response exercise",
+  "location": "Bafra, Samsun"
+}
+
+### 2. Retrieve the incident
+GET {{baseUrl}}/api/incidents/{{incidentId}}
+
+### 3. Browse incidents
+GET {{baseUrl}}/api/incidents?page=0&size=10
+
+### 4. Create a linked request (copy response id into requestId above)
+POST {{baseUrl}}/api/requests
+Content-Type: application/json
+
+{
+  "description": "[DEMO] Deliver 120 five-litre bottles of drinking water for 40 households",
+  "location": "Bafra, Samsun / Temporary accommodation point",
+  "urgency": "HIGH",
+  "incidentId": "{{incidentId}}"
+}
+
+### 5. Retrieve the request (initial status is OPEN)
+GET {{baseUrl}}/api/requests/{{requestId}}
+
+### 6. Combine incident and status filters
+GET {{baseUrl}}/api/requests?incidentId={{incidentId}}&status=OPEN&page=0&size=10
+
+### 7. Start the request (OPEN -> IN_PROGRESS)
+PATCH {{baseUrl}}/api/requests/{{requestId}}/status
+Content-Type: application/json
+
+{"status": "IN_PROGRESS"}
+
+### 8. Fulfill the request (IN_PROGRESS -> FULFILLED)
+PATCH {{baseUrl}}/api/requests/{{requestId}}/status
+Content-Type: application/json
+
+{"status": "FULFILLED"}
+
+### 9. Expected 409: a fulfilled request cannot reopen
+PATCH {{baseUrl}}/api/requests/{{requestId}}/status
+Content-Type: application/json
+
+{"status": "OPEN"}
+
+### 10. Expected 400: validation errors; no incident is created
+POST {{baseUrl}}/api/incidents
+Content-Type: application/json
+
+{"title": "", "location": ""}
+
+### 11. Read the generated OpenAPI description
+GET {{baseUrl}}/v3/api-docs

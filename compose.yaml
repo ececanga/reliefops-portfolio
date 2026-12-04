@@ -1,0 +1,19 @@
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: reliefops
+      POSTGRES_USER: reliefops
+      POSTGRES_PASSWORD: reliefops
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U reliefops -d reliefops"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    volumes:
+      - reliefops-postgres-data:/var/lib/postgresql/data
+
+volumes:
+  reliefops-postgres-data:
