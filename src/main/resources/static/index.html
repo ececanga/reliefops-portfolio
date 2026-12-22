@@ -22,6 +22,7 @@
     <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
     <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/></symbol>
     <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H5v18h14V8ZM14 3v5h5M8 12h8M8 16h6"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></symbol>
   </svg>
   <a class="skip-link" href="#main">Skip to requests</a>
   <header class="topbar">
@@ -38,9 +39,9 @@
   <main id="main" class="workspace">
     <section class="page-heading" aria-labelledby="page-title">
       <div>
-        <p class="eyebrow">A LITTLE COORDINATION. A LOT OF IMPACT.</p>
+        <p class="eyebrow">INCIDENT COORDINATION WORKSPACE</p>
         <h1 id="page-title">Relief requests</h1>
-        <p class="page-description">Coordinate incidents. Track every request from intake to fulfillment.</p>
+        <p class="page-description">See what’s needed, focus on a response, and keep support moving.</p>
       </div>
       <div class="heading-actions">
         <button class="button button-secondary" type="button" id="new-incident"><svg class="icon"><use href="#i-plus"/></svg> New incident</button>
@@ -48,12 +49,24 @@
       </div>
     </section>
 
+    <details class="quick-guide" id="quick-guide">
+      <summary>New here? See how ReliefOps works</summary>
+      <ol><li><strong>Create an incident</strong><span>Give a shared response a name and location.</span></li><li><strong>Record the needs</strong><span>Add requests for supplies or support, with an urgency level.</span></li><li><strong>Track progress</strong><span>Start a request, then mark it fulfilled when the need is met.</span></li></ol>
+      <p>Requests can also stand alone. An incident simply groups related needs.</p>
+    </details>
+
     <p id="incidents-error" class="notice error-notice" role="alert" hidden></p>
+    <section class="incident-browser" aria-labelledby="incidents-title">
+      <div class="section-heading"><div><h2 id="incidents-title">Find an incident</h2><p id="incident-count">Loading incidents…</p></div><button class="text-button" type="button" data-new-incident>Create an incident</button></div>
+      <div class="incident-list" id="incident-list" aria-busy="true"></div>
+      <p id="incident-empty" class="secondary-note" hidden>No incidents yet. Create one to group related requests, or add a standalone request.</p>
+    </section>
     <section id="incident-context" class="incident-context" aria-labelledby="incident-context-title" hidden>
       <div><p class="eyebrow">SELECTED INCIDENT</p><h2 id="incident-context-title"></h2><p id="incident-context-location"></p><p class="secondary-note">The totals and requests below belong to this incident.</p></div>
       <button id="clear-incident" class="button button-secondary" type="button">View all incidents</button>
     </section>
 
+    <p class="summary-scope" id="summary-scope">Totals across all incidents and standalone requests.</p>
     <section class="summary-grid" aria-label="Request totals" id="summary" aria-busy="true">
       <button class="summary-card" type="button" data-status="" aria-pressed="true">
         <span class="summary-icon total"><svg class="icon"><use href="#i-grid"/></svg></span>
@@ -75,26 +88,36 @@
         <span class="summary-label">Fulfilled</span><strong id="count-fulfilled">—</strong>
         <span class="summary-caption">Needs met</span>
       </button>
+      <button class="summary-card" type="button" data-status="CANCELLED" aria-pressed="false">
+        <span class="summary-icon cancelled"><svg class="icon"><use href="#i-close"/></svg></span>
+        <span class="summary-label">Cancelled</span><strong id="count-cancelled">—</strong>
+        <span class="summary-caption">Closed without fulfillment</span>
+      </button>
     </section>
     <p id="summary-error" class="secondary-note" hidden>Some totals could not be refreshed. Use Refresh to try again.</p>
 
     <section class="board" aria-labelledby="board-title">
       <div class="board-toolbar">
-        <div><h2 id="board-title">Request board</h2><p id="results-description">Loading your requests…</p></div>
+        <div><h2 id="board-title">Request board</h2><p id="results-description" role="status" aria-live="polite">Loading your requests…</p></div>
         <div class="board-controls">
-          <label class="visually-hidden" for="incident-filter">Filter by incident</label>
-          <select id="incident-filter" class="filter-select incident-select" aria-label="Filter by incident"><option value="">All incidents</option></select>
-          <label class="visually-hidden" for="status-filter">Filter by status</label>
-          <select id="status-filter" class="filter-select">
-            <option value="">All statuses</option><option value="OPEN">Open</option>
-            <option value="IN_PROGRESS">In progress</option><option value="FULFILLED">Fulfilled</option>
-            <option value="CANCELLED">Cancelled</option>
-          </select>
           <button id="refresh" class="button button-secondary" type="button">
             <svg class="icon"><use href="#i-refresh"/></svg><span>Refresh</span>
           </button>
         </div>
       </div>
+      <form class="board-filters" id="filter-form" role="search" aria-label="Find relief requests">
+        <div class="search-field"><label for="request-search">Search requests</label><div class="search-input"><svg class="icon"><use href="#i-search"/></svg><input id="request-search" type="search" name="q" maxlength="200" placeholder="Try water, blankets, or a location" autocomplete="off"><button type="submit" class="button button-secondary button-small">Search</button></div></div>
+        <div><label for="incident-filter">Incident</label>
+          <select id="incident-filter" class="filter-select incident-select"><option value="">All incidents</option></select></div>
+        <div><label for="status-filter">Status</label>
+          <select id="status-filter" class="filter-select">
+            <option value="">All statuses</option><option value="OPEN">Open</option>
+            <option value="IN_PROGRESS">In progress</option><option value="FULFILLED">Fulfilled</option>
+            <option value="CANCELLED">Cancelled</option>
+          </select></div>
+        <div><label for="urgency-filter">Urgency</label><select id="urgency-filter" class="filter-select"><option value="">All urgencies</option><option value="CRITICAL">Critical</option><option value="HIGH">High</option><option value="MEDIUM">Medium</option><option value="LOW">Low</option></select></div>
+      </form>
+      <div class="filter-context"><p id="filter-description">Showing all requests. Newest first.</p><button id="clear-filters" class="text-button" type="button" hidden>Clear filters</button></div>
       <div id="board-content" aria-busy="true">
         <div id="loading-state" class="board-state" role="status"><span class="spinner"></span><h3>Loading requests</h3><p>Getting the latest updates.</p></div>
         <div id="error-state" class="board-state" hidden>
@@ -105,7 +128,7 @@
           <span class="state-icon"><svg class="icon"><use href="#i-inbox"/></svg></span>
           <h3 id="empty-title">A place for every need</h3>
           <p id="empty-description">Add your first request to start coordinating support.</p>
-          <button class="button button-primary" type="button" data-new-request><svg class="icon"><use href="#i-plus"/></svg> Create a request</button>
+          <div class="empty-actions"><button class="button button-secondary" type="button" id="empty-clear-filters" hidden>Clear filters</button><button class="button button-primary" type="button" data-new-request><svg class="icon"><use href="#i-plus"/></svg> Create a request</button></div>
         </div>
         <div class="table-scroll" id="table-container" hidden>
           <table>
@@ -117,14 +140,14 @@
       </div>
       <div class="board-footer">
         <span id="page-range">No requests to show</span>
-        <div class="pagination">
+        <div class="pagination"><span id="page-number" class="page-number"></span>
           <label for="page-size">Rows</label><select id="page-size"><option value="10">10</option><option value="20">20</option><option value="50">50</option></select>
           <button class="button button-small button-secondary" type="button" id="previous" disabled>Previous</button>
           <button class="button button-small button-secondary" type="button" id="next" disabled>Next</button>
         </div>
       </div>
     </section>
-    <footer class="workspace-footer"><span>Every need deserves a response.</span><span>ReliefOps · Built for coordination</span></footer>
+    <footer class="workspace-footer"><span>ReliefOps · Incident and relief-request coordination</span><a href="/swagger-ui.html" target="_blank" rel="noopener">Explore the API</a></footer>
     <noscript><p class="notice">Enable JavaScript to create and manage requests in this interface.</p></noscript>
   </main>
 
@@ -142,7 +165,7 @@
           <div class="field"><label for="urgency">Urgency</label><select id="urgency" name="urgency" required aria-describedby="urgency-error"><option value="LOW">Low</option><option value="MEDIUM" selected>Medium</option><option value="HIGH">High</option><option value="CRITICAL">Critical</option></select><p class="field-error" id="urgency-error" hidden></p></div>
         </div>
         <div class="field incident-field"><label for="request-incident">Incident <span class="required-label">Optional</span></label><select id="request-incident" aria-describedby="request-incident-help"><option value="">No incident</option></select><p id="request-incident-help" class="secondary-note">Group this need with a response, or leave it ungrouped.</p></div>
-        <p class="form-note"><svg class="icon"><use href="#i-inbox"/></svg> New requests start as Open.</p>
+        <p class="form-note"><svg class="icon"><use href="#i-inbox"/></svg> Starts as Open. Use “Start request” when work begins.</p>
       </div>
       <div class="dialog-footer"><button class="button button-secondary" type="button" data-close-create>Cancel</button><button id="create-submit" class="button button-primary" type="submit">Create request</button></div>
     </form>
@@ -153,8 +176,8 @@
     <form id="incident-form">
       <div class="dialog-body">
         <p id="incident-error" class="notice error-notice" role="alert" hidden></p>
-        <div class="field"><label for="incident-title">Incident title <span class="required-label">Required</span></label><input id="incident-title" name="title" maxlength="200" required placeholder="e.g. Flood response in District A" aria-describedby="incident-title-error"><p class="field-error" id="incident-title-error" hidden></p></div>
-        <div class="field"><label for="incident-location">Location <span class="required-label">Required</span></label><input id="incident-location" name="location" maxlength="255" required placeholder="e.g. Hatay" aria-describedby="incident-location-error"><p class="field-error" id="incident-location-error" hidden></p></div>
+        <div class="field"><label for="incident-title">Incident title <span class="required-label">Required</span></label><input id="incident-title" name="title" maxlength="200" required placeholder="e.g. Bafra flood response" aria-describedby="incident-title-error"><p class="field-error" id="incident-title-error" hidden></p></div>
+        <div class="field"><label for="incident-location">Location <span class="required-label">Required</span></label><input id="incident-location" name="location" maxlength="255" required placeholder="e.g. Bafra, Samsun" aria-describedby="incident-location-error"><p class="field-error" id="incident-location-error" hidden></p></div>
         <p class="form-note">Requests can have their own, more specific locations.</p>
       </div>
       <div class="dialog-footer"><button class="button button-secondary" type="button" data-close-incident>Cancel</button><button id="incident-submit" class="button button-primary" type="submit">Create incident</button></div>
@@ -169,6 +192,7 @@
       <p id="detail-loading" class="secondary-note" role="status" hidden>Loading request details…</p>
       <div id="detail-content" hidden>
         <div class="detail-badges"><span id="detail-urgency" class="badge"></span><span id="detail-status" class="badge" aria-live="polite"></span></div>
+        <p class="status-help" id="detail-status-help"></p>
         <p id="detail-description" class="detail-description"></p>
         <dl class="detail-metadata"><div><dt>Incident</dt><dd id="detail-incident"></dd></div><div><dt>Location</dt><dd id="detail-location"></dd></div><div><dt>Created</dt><dd id="detail-created"></dd></div><div><dt>Last updated</dt><dd id="detail-updated"></dd></div></dl>
         <div class="request-reference"><div><span class="metadata-label">Request ID</span><code id="detail-id"></code></div><button class="icon-button" id="copy-id" type="button" aria-label="Copy request ID"><svg class="icon"><use href="#i-copy"/></svg></button></div>

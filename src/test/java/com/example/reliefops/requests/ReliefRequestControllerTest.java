@@ -86,7 +86,7 @@ class ReliefRequestControllerTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"page=-1", "size=0", "size=101", "page=abc", "status=UNKNOWN", "incidentId=not-a-uuid"})
+    @ValueSource(strings = {"page=-1", "size=0", "size=101", "page=abc", "status=UNKNOWN", "incidentId=not-a-uuid", "urgency=URGENT"})
     void rejectsInvalidPaginationAndFilters(String query) throws Exception {
         mvc.perform(get("/api/requests?" + query))
                 .andExpect(status().isBadRequest())

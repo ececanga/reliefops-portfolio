@@ -19,6 +19,8 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.net.URI;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
@@ -248,6 +250,64 @@ class ReliefRequestApiIntegrationTest {
     }
 
     @Test
+    void searchesAcrossPagesAndCombinesAllFilters() throws Exception {
+        String first = json.readTree(createIncident("Flood", "Bafra").body()).get("id").asString();
+        String second = json.readTree(createIncident("Shelter", "Antakya").body()).get("id").asString();
+        String water = json.readTree(send("POST", "/api/requests", json.writeValueAsString(Map.of(
+                "description", "Water for 40 households", "location", "Bafra, Samsun", "urgency", "HIGH", "incidentId", first))).body()).get("id").asString();
+        String critical = json.readTree(send("POST", "/api/requests", json.writeValueAsString(Map.of(
+                "description", "Water delivery kits", "location", "Bafra, Samsun", "urgency", "CRITICAL", "incidentId", first))).body()).get("id").asString();
+        send("POST", "/api/requests", json.writeValueAsString(Map.of(
+                "description", "Winter blankets", "location", "Erzurum", "urgency", "LOW", "incidentId", first)));
+        send("POST", "/api/requests", json.writeValueAsString(Map.of(
+                "description", "Water containers", "location", "Antakya", "urgency", "HIGH", "incidentId", second)));
+        assertThat(send("PATCH", "/api/requests/" + critical + "/status", "{\"status\":\"IN_PROGRESS\"}").statusCode()).isEqualTo(200);
+
+        JsonNode page = json.readTree(send("GET", "/api/requests?q=WaTeR&size=1", null).body());
+        assertThat(page.get("totalElements").asInt()).isEqualTo(3);
+        assertThat(page.get("totalPages").asInt()).isEqualTo(3);
+        JsonNode next = json.readTree(send("GET", "/api/requests?q=water&size=1&page=1", null).body());
+        assertThat(next.at("/content/0/id").asString()).isNotEqualTo(page.at("/content/0/id").asString());
+        JsonNode combined = json.readTree(send("GET", "/api/requests?q=%20WATER%20&incidentId=" + first
+                + "&urgency=CRITICAL&status=IN_PROGRESS", null).body());
+        assertThat(combined.get("totalElements").asInt()).isEqualTo(1);
+        assertThat(combined.at("/content/0/id").asString()).isEqualTo(critical);
+        JsonNode location = json.readTree(send("GET", "/api/requests?q=erzurum", null).body());
+        assertThat(location.get("totalElements").asInt()).isEqualTo(1);
+        assertThat(location.at("/content/0/description").asString()).isEqualTo("Winter blankets");
+        JsonNode high = json.readTree(send("GET", "/api/requests?urgency=HIGH&incidentId=" + first, null).body());
+        assertThat(high.get("totalElements").asInt()).isEqualTo(1);
+        assertThat(high.at("/content/0/id").asString()).isEqualTo(water);
+        assertThat(json.readTree(send("GET", "/api/requests?q=%20%20", null).body()).get("totalElements").asInt()).isEqualTo(4);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"%", "_", "\\", "' OR 1=1 --"})
+    void searchesPunctuationAsLiteralText(String term) throws Exception {
+        assertThat(create("Need " + term + " supplies", "MEDIUM").statusCode()).isEqualTo(201);
+        create("Ordinary supplies", "MEDIUM");
+        JsonNode page = json.readTree(send("GET", "/api/requests?q=" + URLEncoder.encode(term, StandardCharsets.UTF_8), null).body());
+        assertThat(page.get("totalElements").asInt()).isEqualTo(1);
+        assertThat(page.at("/content/0/description").asString()).isEqualTo("Need " + term + " supplies");
+    }
+
+    @Test
+    void searchesTurkishPlaceNamesWithConsistentDatabaseCaseConversion() throws Exception {
+        assertThat(create("Drinking water in İzmir", "HIGH").statusCode()).isEqualTo(201);
+        for (String term : new String[]{"izmir", "İZMİR"}) {
+            JsonNode page = json.readTree(send("GET", "/api/requests?q=" + URLEncoder.encode(term, StandardCharsets.UTF_8), null).body());
+            assertThat(page.get("totalElements").asInt()).as(term).isEqualTo(1);
+        }
+    }
+
+    @Test
+    void rejectsOverlongSearchText() throws Exception {
+        HttpResponse<String> response = send("GET", "/api/requests?q=" + "x".repeat(201), null);
+        assertThat(response.statusCode()).isEqualTo(400);
+        assertThat(json.readTree(response.body()).get("status").asInt()).isEqualTo(400);
+    }
+
+    @Test
     void rejectsMissingIncidentsWithoutPersistingARequest() throws Exception {
         UUID missing = UUID.randomUUID();
         assertThat(send("GET", "/api/incidents/" + missing, null).statusCode()).isEqualTo(404);
@@ -322,9 +382,8 @@ class ReliefRequestApiIntegrationTest {
     }
 
     private HttpResponse<String> create(String description, String urgency) throws Exception {
-        return send("POST", "/api/requests", """
-                {"description":"%s","location":"Hatay","urgency":"%s"}
-                """.formatted(description, urgency));
+        return send("POST", "/api/requests", json.writeValueAsString(Map.of(
+                "description", description, "location", "Hatay", "urgency", urgency)));
     }
 
     private HttpResponse<String> send(String method, String path, String body) throws Exception {

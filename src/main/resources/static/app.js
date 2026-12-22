@@ -9,10 +9,11 @@ const labels = {
 };
 const state = { page: 0, size: 10, status: "", totalPages: 0, loading: false, listVersion: 0,
   summaryVersion: 0, detailVersion: 0, request: null, saving: false, creating: false,
-  incidentId: "", incidents: new Map(), incidentsVersion: 0, creatingIncident: false };
+  incidentId: "", incidents: new Map(), incidentsVersion: 0, creatingIncident: false, urgency: "", q: "" };
 const dateFormat = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", year: "numeric" });
 const detailDateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 let toastTimer;
+let searchTimer;
 
 class ApiError extends Error {
   constructor(message, status, errors = {}) {
@@ -81,13 +82,54 @@ function selectStatus(status) {
   document.querySelectorAll(".summary-card").forEach((card) => {
     card.setAttribute("aria-pressed", String(card.dataset.status === status));
   });
+  renderFilters();
   loadRequests();
+}
+
+function renderFilters() {
+  $("status-filter").value = state.status;
+  $("urgency-filter").value = state.urgency;
+  const filters = [];
+  if (state.incidentId) filters.push(incidentName(state.incidentId));
+  if (state.status) filters.push(labels[state.status]);
+  if (state.urgency) filters.push(labels[state.urgency] + " urgency");
+  if (state.q) filters.push('Search: “' + state.q + '”');
+  $("filter-description").textContent = filters.length ? filters.join(" · ") + " · Newest first" : "Showing all requests. Newest first.";
+  $("clear-filters").hidden = !filters.length;
+  $("empty-clear-filters").hidden = !filters.length;
+  document.querySelectorAll(".summary-card").forEach((card) => {
+    card.setAttribute("aria-pressed", String(card.dataset.status === state.status));
+  });
+}
+
+function searchRequests() {
+  clearTimeout(searchTimer);
+  state.q = $("request-search").value.trim();
+  state.urgency = $("urgency-filter").value;
+  state.page = 0;
+  renderFilters();
+  loadRequests();
+}
+
+function clearFilters() {
+  clearTimeout(searchTimer);
+  state.status = "";
+  state.incidentId = "";
+  state.urgency = "";
+  state.q = "";
+  state.page = 0;
+  $("request-search").value = "";
+  renderIncidentContext();
+  renderFilters();
+  loadRequests();
+  loadSummary();
 }
 
 function pagination() {
   $("previous").disabled = state.loading || state.page === 0;
   $("next").disabled = state.loading || state.page + 1 >= state.totalPages;
   $("refresh").disabled = state.loading;
+  $("page-number").textContent = !state.loading && state.totalPages ? `Page ${state.page + 1} of ${state.totalPages}` : "";
 }
 
 async function loadRequests() {
@@ -102,6 +144,8 @@ async function loadRequests() {
   const query = new URLSearchParams({ page: state.page, size: state.size });
   if (state.status) query.set("status", state.status);
   if (state.incidentId) query.set("incidentId", state.incidentId);
+  if (state.urgency) query.set("urgency", state.urgency);
+  if (state.q) query.set("q", state.q);
   try {
     const page = await api("?" + query);
     if (version !== state.listVersion) return;
@@ -133,10 +177,11 @@ function renderRequests(page) {
   const total = page.totalElements;
   $("results-description").textContent = `${total} ${total === 1 ? "request" : "requests"} · Most recent first`;
   if (!page.content.length) {
-    $("empty-title").textContent = state.status ? "No requests with this status"
+    const narrowed = state.status || state.urgency || state.q;
+    $("empty-title").textContent = narrowed ? "No matching requests"
       : state.incidentId ? "This incident is ready for requests" : "A place for every need";
-    $("empty-description").textContent = state.status
-      ? "Try another status, or add a new request to record a need."
+    $("empty-description").textContent = narrowed
+      ? "Try a different search or clear the filters to see more requests."
       : state.incidentId ? "Create a request to record a need for this response."
       : "Add your first request to start coordinating support.";
     $("empty-state").hidden = false;
@@ -146,10 +191,12 @@ function renderRequests(page) {
   for (const request of page.content) {
     const row = $("request-row").content.cloneNode(true);
     row.querySelector(".request-title").textContent = request.description;
-    row.querySelector(".request-code").textContent = "RQ-" + request.id.slice(0, 8).toUpperCase();
+    row.querySelector(".request-title").title = request.description;
+    row.querySelector(".request-code").textContent = "RQ-" + request.id.slice(-8).toUpperCase();
+    row.querySelector(".request-code").title = request.id;
     const incident = row.querySelector(".request-incident");
     incident.dataset.incidentId = request.incidentId || "";
-    incident.textContent = request.incidentId ? "Incident: " + incidentName(request.incidentId) : "No incident";
+    incident.textContent = request.incidentId ? "Incident: " + incidentName(request.incidentId) : "Standalone request";
     row.querySelector("[data-location]").textContent = request.location;
     badge(row.querySelector("[data-urgency]"), request.urgency);
     badge(row.querySelector("[data-status]"), request.status);
@@ -170,7 +217,7 @@ function renderRequests(page) {
 async function loadSummary() {
   const version = ++state.summaryVersion;
   $("summary").setAttribute("aria-busy", "true");
-  const queries = [["all", ""], ["open", "OPEN"], ["progress", "IN_PROGRESS"], ["fulfilled", "FULFILLED"]];
+  const queries = [["all", ""], ["open", "OPEN"], ["progress", "IN_PROGRESS"], ["fulfilled", "FULFILLED"], ["cancelled", "CANCELLED"]];
   const results = await Promise.allSettled(queries.map(async ([key, status]) => {
     const query = new URLSearchParams({ size: 1 });
     if (status) query.set("status", status);
@@ -198,11 +245,45 @@ function renderIncidentContext() {
   $("incident-filter").value = state.incidentId;
   $("incident-context").hidden = !state.incidentId;
   $("summary").setAttribute("aria-label", state.incidentId ? "Request totals for selected incident" : "Request totals");
+  $("summary-scope").textContent = (state.incidentId ? "Totals for the selected incident." : "Totals across all incidents and standalone requests.")
+    + " Search, status, and urgency filters narrow the board below.";
   if (state.incidentId) {
     const incident = state.incidents.get(state.incidentId);
     $("incident-context-title").textContent = incidentName(state.incidentId);
     $("incident-context-location").textContent = incident
       ? incident.location + " · Created " + formatDate(incident.createdAt) : "Incident details unavailable";
+  }
+  renderIncidentCards();
+  renderFilters();
+}
+
+function renderIncidentCards() {
+  const all = [...state.incidents.values()];
+  const visible = all.slice(0, 6);
+  const selected = state.incidents.get(state.incidentId);
+  if (selected && !visible.includes(selected)) visible[visible.length - 1] = selected;
+  $("incident-list").replaceChildren();
+  $("incident-list").setAttribute("aria-busy", "false");
+  $("incident-count").textContent = all.length ? `${all.length} ${all.length === 1 ? "incident" : "incidents"} · Select one to focus its requests`
+    : "Group related needs into a shared response";
+  if (all.length > 6) $("incident-count").textContent += ". More are available in the Incident filter.";
+  $("incident-empty").hidden = all.length > 0;
+  for (const incident of visible) {
+    const card = document.createElement("button");
+    card.type = "button";
+    card.className = "incident-card";
+    card.dataset.incidentId = incident.id;
+    card.setAttribute("aria-pressed", String(incident.id === state.incidentId));
+    const title = document.createElement("strong");
+    title.textContent = incident.title;
+    const location = document.createElement("span");
+    location.textContent = incident.location;
+    const action = document.createElement("span");
+    action.className = "incident-card-action";
+    action.textContent = incident.id === state.incidentId ? "Viewing this incident" : "View requests";
+    card.append(title, location, action);
+    card.addEventListener("click", () => selectIncident(incident.id));
+    $("incident-list").append(card);
   }
 }
 
@@ -220,7 +301,7 @@ function renderIncidentOptions() {
   renderIncidentContext();
   document.querySelectorAll(".request-incident").forEach((element) => {
     const id = element.dataset.incidentId;
-    element.textContent = id ? "Incident: " + incidentName(id) : "No incident";
+    element.textContent = id ? "Incident: " + incidentName(id) : "Standalone request";
   });
   if (state.request) $("detail-incident").textContent = state.request.incidentId ? incidentName(state.request.incidentId) : "No incident";
 }
@@ -241,6 +322,8 @@ async function loadIncidents() {
     notice("incidents-error");
   } catch (error) {
     if (version === state.incidentsVersion) notice("incidents-error", "Incidents could not be refreshed. " + error.message);
+    $("incident-list").setAttribute("aria-busy", "false");
+    if (!state.incidents.size) $("incident-count").textContent = "Incidents unavailable. Use Refresh to try again.";
   }
 }
 
@@ -291,6 +374,11 @@ async function createIncident(event) {
     renderIncidentOptions();
     $("incident-dialog").close();
     $("incident-form").reset();
+    clearTimeout(searchTimer);
+    state.status = "";
+    state.urgency = "";
+    state.q = "";
+    $("request-search").value = "";
     selectIncident(incident.id);
     toast("Incident created. Add requests to coordinate support.");
   } catch (error) {
@@ -321,6 +409,7 @@ function openCreate() {
   if (state.creating) return;
   clearFieldErrors();
   $("request-incident").value = state.incidentId;
+  if (!$("location").value && state.incidentId) $("location").value = state.incidents.get(state.incidentId)?.location || "";
   $("create-dialog").showModal();
   $("description").focus();
 }
@@ -355,6 +444,10 @@ async function createRequest(event) {
     $("create-form").reset();
     $("description-count").textContent = "0 / 2,000";
     state.status = "";
+    state.urgency = "";
+    state.q = "";
+    clearTimeout(searchTimer);
+    $("request-search").value = "";
     state.incidentId = input.incidentId || "";
     renderIncidentContext();
     state.page = 0;
@@ -421,6 +514,12 @@ function renderDetails() {
   const request = state.request;
   badge($("detail-urgency"), request.urgency);
   badge($("detail-status"), request.status);
+  $("detail-status-help").textContent = {
+    OPEN: "This need is waiting for support. Start the request when work begins.",
+    IN_PROGRESS: "Support is underway. Mark fulfilled once the need has been met.",
+    FULFILLED: "This need has been met. Fulfilled requests stay closed.",
+    CANCELLED: "This request was cancelled and cannot be reopened.",
+  }[request.status] || "";
   $("detail-description").textContent = request.description;
   $("detail-location").textContent = request.location;
   $("detail-incident").textContent = request.incidentId ? incidentName(request.incidentId) : "No incident";
@@ -493,6 +592,12 @@ $("status-filter").addEventListener("change", (event) => selectStatus(event.targ
 $("incident-filter").addEventListener("change", (event) => selectIncident(event.target.value));
 $("clear-incident").addEventListener("click", () => selectIncident(""));
 $("new-incident").addEventListener("click", openIncident);
+document.querySelectorAll("[data-new-incident]").forEach((button) => button.addEventListener("click", openIncident));
+$("filter-form").addEventListener("submit", (event) => { event.preventDefault(); searchRequests(); });
+$("request-search").addEventListener("input", () => { clearTimeout(searchTimer); searchTimer = setTimeout(searchRequests, 350); });
+$("urgency-filter").addEventListener("change", searchRequests);
+$("clear-filters").addEventListener("click", clearFilters);
+$("empty-clear-filters").addEventListener("click", clearFilters);
 document.querySelectorAll("[data-close-incident]").forEach((button) => button.addEventListener("click", () => {
   if (!state.creatingIncident) $("incident-dialog").close();
 }));

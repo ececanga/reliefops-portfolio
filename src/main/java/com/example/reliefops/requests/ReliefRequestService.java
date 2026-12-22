@@ -1,12 +1,13 @@
 package com.example.reliefops.requests;
 
 import com.example.reliefops.incidents.IncidentService;
-import org.springframework.data.domain.Page;
+import jakarta.persistence.criteria.Predicate;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
 import java.util.UUID;
 
 @Service
@@ -33,16 +34,28 @@ public class ReliefRequestService {
         return ReliefRequestResponse.from(find(id));
     }
 
-    public ReliefRequestPage list(RequestStatus status, UUID incidentId, int page, int size) {
+    public ReliefRequestPage list(RequestStatus status, UUID incidentId, Urgency urgency, String q, int page, int size) {
         var pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt", "id"));
-        Page<ReliefRequest> requests;
         if (incidentId != null) {
             incidents.requireExists(incidentId);
-            requests = status == null ? repository.findByIncidentId(incidentId, pageable)
-                    : repository.findByIncidentIdAndStatus(incidentId, status, pageable);
-        } else {
-            requests = status == null ? repository.findAll(pageable) : repository.findByStatus(status, pageable);
         }
+        var requests = repository.findAll((root, query, builder) -> {
+            var filters = new ArrayList<Predicate>();
+            if (status != null) filters.add(builder.equal(root.get("status"), status));
+            if (incidentId != null) filters.add(builder.equal(root.get("incidentId"), incidentId));
+            if (urgency != null) filters.add(builder.equal(root.get("urgency"), urgency));
+            if (q != null && !q.isBlank()) {
+                // Treat LIKE wildcards as literal search text, not a request for every row.
+                String pattern = "%" + q.strip()
+                        .replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
+                // Let PostgreSQL lowercase both sides consistently, including Turkish place names.
+                var search = builder.lower(builder.literal(pattern));
+                filters.add(builder.or(
+                        builder.like(builder.lower(root.get("description")), search, '\\'),
+                        builder.like(builder.lower(root.get("location")), search, '\\')));
+            }
+            return builder.and(filters.toArray(Predicate[]::new));
+        }, pageable);
         return new ReliefRequestPage(requests.map(ReliefRequestResponse::from).getContent(),
                 requests.getNumber(), requests.getSize(), requests.getTotalElements(), requests.getTotalPages());
     }

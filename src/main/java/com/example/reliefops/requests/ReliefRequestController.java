@@ -8,6 +8,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Size;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -55,16 +56,19 @@ public class ReliefRequestController {
     }
 
     @GetMapping
-    @Operation(summary = "List relief requests", description = "Newest first. Combine incidentId and status filters. "
+    @Operation(summary = "List relief requests", description = "Newest first. Combine incidentId, status, and urgency filters. "
+            + "q searches description and location, case-insensitively (up to 200 characters; literal substring). "
             + "Page is zero-based; size must be 1–100.")
     @ApiResponse(responseCode = "200", description = "Page of requests matching the filters")
     @ApiResponse(responseCode = "400", description = "Invalid filter or pagination", content = @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "404", description = "Filtered incident not found", content = @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class)))
     public ReliefRequestPage list(@RequestParam(required = false) RequestStatus status,
                                  @RequestParam(required = false) UUID incidentId,
+                                 @RequestParam(required = false) Urgency urgency,
+                                 @RequestParam(required = false) @Size(max = 200) String q,
                                  @RequestParam(defaultValue = "0") @Min(0) int page,
                                  @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
-        return service.list(status, incidentId, page, size);
+        return service.list(status, incidentId, urgency, q, page, size);
     }
 
     @PatchMapping("/{id}/status")

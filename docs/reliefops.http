@@ -35,8 +35,8 @@ Content-Type: application/json
 ### 5. Retrieve the request (initial status is OPEN)
 GET {{baseUrl}}/api/requests/{{requestId}}
 
-### 6. Combine incident and status filters
-GET {{baseUrl}}/api/requests?incidentId={{incidentId}}&status=OPEN&page=0&size=10
+### 6. Combine search, incident, status, and urgency filters
+GET {{baseUrl}}/api/requests?incidentId={{incidentId}}&status=OPEN&urgency=HIGH&q=water&page=0&size=10
 
 ### 7. Start the request (OPEN -> IN_PROGRESS)
 PATCH {{baseUrl}}/api/requests/{{requestId}}/status

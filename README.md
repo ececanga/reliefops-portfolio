@@ -8,6 +8,8 @@ or cancellation. The modular monolith contains `incidents` and `requests` busine
 with one Spring Boot application, PostgreSQL database, browser interface, and REST API.
 Authentication is not implemented.
 
+Portfolio release: **[v0.1.0](https://github.com/ececanga/reliefops-portfolio/releases/tag/v0.1.0)**.
+
 ![ReliefOps dashboard showing fictional aid requests in Türkiye](docs/images/dashboard.png)
 
 The screenshot uses optional demo data; a fresh database starts empty.
@@ -83,9 +85,11 @@ Demo data is optional and is not loaded by application startup or Flyway migrati
 The responsive workspace uses the real REST API to:
 
 - Create incidents and select one to view its requests and totals.
+- Browse incident cards and use the built-in getting-started guide.
 - Associate new requests with an incident, or leave them ungrouped.
-- Display totals for all, open, in-progress, and fulfilled requests.
-- Filter by any status, change page size, and paginate through the newest requests.
+- Display totals for all, open, in-progress, fulfilled, and cancelled requests.
+- Search request descriptions and locations across every page; combine incident, status, and urgency filters.
+- Clear filters in one click, change page size, and paginate through the newest requests.
 - Create requests with field validation and server-side error messages.
 - Open fresh request details, copy the request ID, and progress or cancel a request.
 - Confirm cancellation and refresh the current state after a concurrent-update conflict.
@@ -104,6 +108,13 @@ incident is preselected in the request form. The incident filter scopes both the
 the status filter further narrows the board. **View all incidents** clears the incident filter.
 Incident titles appear beside requests and in their details. Existing ungrouped requests remain visible
 when viewing all incidents. Incidents currently support creation and viewing, with no edit/delete lifecycle.
+
+Search updates after a short typing pause or when you choose **Search**. The totals always describe
+the selected incident (or all incidents), while search, status, and urgency narrow the request board.
+Choose **Clear filters** to return to all requests. New request forms prefill the selected incident's
+location when the location field is empty, and details explain the next status action.
+The incident cards show up to six recent incidents, retaining the selected incident; the Incident
+filter includes every incident. A [mobile preview](docs/images/mobile.png) shows the responsive layout.
 
 ## API
 
@@ -135,7 +146,10 @@ Urgency values are `LOW`, `MEDIUM`, `HIGH`, and `CRITICAL`.
 Descriptions must be nonblank and at most 2,000 characters; locations must be nonblank
 and at most 255 characters. Surrounding whitespace is stripped before persistence.
 
-Request listing accepts optional `status` and `incidentId` filters, which can be combined.
+Request listing accepts optional `status`, `incidentId`, and `urgency` filters, which can be combined.
+The optional `q` parameter searches descriptions and locations as a case-insensitive literal substring
+(up to 200 characters). Surrounding whitespace is ignored; blank search text leaves results unfiltered.
+Characters such as `%`, `_`, and `\` are searched literally. Search is applied before pagination.
 Both listing endpoints accept a zero-based page (default 0) and a size of 1–100
 (default 20). Results are ordered by creation time descending, with UUID descending as a tie-breaker.
 The response contains `content`, `page`, `size`, `totalElements`, and `totalPages`.
@@ -157,6 +171,7 @@ malformed UUIDs return 400. Filtering by an existing incident with no matching r
 incident_id='REPLACE_WITH_RETURNED_INCIDENT_UUID'
 curl "http://localhost:8080/api/incidents/$incident_id"
 curl "http://localhost:8080/api/requests?incidentId=$incident_id&status=OPEN"
+curl 'http://localhost:8080/api/requests?q=water&urgency=HIGH&status=OPEN'
 ```
 
 Create a request:
@@ -264,6 +279,9 @@ the business-module boundary uses Java packages and visibility, without a separa
 - V2 adds incidents and a nullable foreign key without changing V1 or losing existing requests.
 - There is no cross-module JPA entity association; each module owns its persistence model.
 - Incident listing and incident-scoped request listing have indexes matching their sort order.
+- Request filters use Spring Data JPA specifications to combine predicates in one paginated query.
+  Substring search is suitable for the portfolio dataset; the listing B-tree indexes do not provide
+  a dedicated full-text or substring-search index.
 
 No inventory, assignments, notifications, security, or deployment environment is implemented.
 The API currently allows any caller to create and change requests, so it is intended for local demonstration.
@@ -274,7 +292,7 @@ With Docker running:
 
 ```bash
 ./mvnw --batch-mode --no-transfer-progress verify
-java -jar target/reliefops-0.0.1-SNAPSHOT.jar
+java -jar target/reliefops-0.1.0.jar
 ```
 
 The JAR needs a running database, such as the Compose service. Tests use isolated temporary
@@ -292,6 +310,11 @@ Tests cover:
 - Generated OpenAPI coverage, response schemas, and Swagger UI availability for both modules.
 - Incident creation, retrieval, validation, pagination, and combined request filters.
 - Invalid incident references, foreign-key protection, and upgrading a V1 database with existing requests.
+- Search across pages, combined urgency filters, literal search punctuation, and query-length validation.
+
+The current suite runs **65 tests**. Browser checks also exercise incident selection, request creation,
+status changes, search and filter recovery, mobile dialogs, and network-error recovery; these browser
+checks are separate from the Maven/GitHub Actions test suite.
 
 For domain and MVC tests without Docker:
 

@@ -80,6 +80,11 @@ cannot import them. Requests store an optional UUID; PostgreSQL enforces it as a
 The incidents module has no dependency on requests. This is a Java package boundary within one Maven
 project, without Spring Modulith or a multi-project build.
 
+Request listing combines incident, status, urgency, and literal description/location search using
+Spring Data JPA specifications. Filtering happens in PostgreSQL before sorting and pagination.
+The browser's summary counts remain scoped to the selected incident, independently of board search
+and urgency filters. Incident cards offer quick selection; the dropdown retains every incident.
+
 ## Create-request sequence
 
 ```mermaid
