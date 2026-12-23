@@ -24,7 +24,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: reliefops
-          path: target/reliefops-0.1.1.jar
+          path: target/reliefops-0.1.2.jar
       - name: Upload test reports
         if: always()
         uses: actions/upload-artifact@v7
