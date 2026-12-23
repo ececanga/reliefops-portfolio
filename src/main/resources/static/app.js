@@ -179,7 +179,7 @@ function renderRequests(page) {
   if (!page.content.length) {
     const narrowed = state.status || state.urgency || state.q;
     $("empty-title").textContent = narrowed ? "No matching requests"
-      : state.incidentId ? "This incident is ready for requests" : "A place for every need";
+      : state.incidentId ? "This incident is ready for requests" : "No requests yet";
     $("empty-description").textContent = narrowed
       ? "Try a different search or clear the filters to see more requests."
       : state.incidentId ? "Create a request to record a need for this response."

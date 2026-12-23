@@ -11,7 +11,7 @@ class OpenApiConfiguration {
     OpenAPI reliefOpsApi() {
         return new OpenAPI().info(new Info()
                 .title("ReliefOps API")
-                .version("0.1.0")
+                .version("0.1.1")
                 .description("Incident coordination and relief-request tracking. "
                         + "Requests may be ungrouped or linked to an incident. "
                         + "Status flow: OPEN → IN_PROGRESS → FULFILLED; OPEN or IN_PROGRESS → CANCELLED. "

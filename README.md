@@ -8,7 +8,7 @@ or cancellation. The modular monolith contains `incidents` and `requests` busine
 with one Spring Boot application, PostgreSQL database, browser interface, and REST API.
 Authentication is not implemented.
 
-Portfolio release: **[v0.1.0](https://github.com/ececanga/reliefops-portfolio/releases/tag/v0.1.0)**.
+Portfolio release: **[v0.1.1](https://github.com/ececanga/reliefops-portfolio/releases/tag/v0.1.1)**.
 
 ![ReliefOps dashboard showing fictional aid requests in Türkiye](docs/images/dashboard.png)
 
@@ -292,7 +292,7 @@ With Docker running:
 
 ```bash
 ./mvnw --batch-mode --no-transfer-progress verify
-java -jar target/reliefops-0.1.0.jar
+java -jar target/reliefops-0.1.1.jar
 ```
 
 The JAR needs a running database, such as the Compose service. Tests use isolated temporary
